@@ -15,7 +15,7 @@ import android.os.Looper
 import android.util.Log
 import androidx.core.content.ContextCompat
 import com.openclaw.assistant.BuildConfig
-import com.google.firebase.crashlytics.FirebaseCrashlytics
+import com.openclaw.assistant.utils.NoCrashReporting as FirebaseCrashlytics
 
 /**
  * Voice Interaction Service

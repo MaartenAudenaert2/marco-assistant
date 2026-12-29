@@ -35,7 +35,8 @@ class AndroidTTSProvider(private val context: Context) : TTSProvider {
     }
     
     private fun initialize() {
-        val preferredEngine = settings.ttsEngine
+        // Own build: Google's voices sound more natural than the phone's default engine.
+        val preferredEngine = settings.ttsEngine.ifEmpty { TTSUtils.GOOGLE_TTS_PACKAGE }
         
         if (preferredEngine.isNotEmpty()) {
             Log.d(TAG, "Initializing with preferred engine: $preferredEngine")
@@ -90,15 +91,26 @@ class AndroidTTSProvider(private val context: Context) : TTSProvider {
         tts.setSpeechRate(settings.ttsSpeed)
         tts.setPitch(1.0f)
         
-        // Try to select high-quality voice
+        // Own build: the best installed or online voice, Flemish when the language is plain "nl".
         try {
-            val targetLang = tts.language?.language
-            val voices = tts.voices
-            val bestVoice = voices?.filter { it.locale.language == targetLang }
-                ?.firstOrNull { !it.isNetworkConnectionRequired }
-                ?: voices?.firstOrNull { it.locale.language == targetLang }
-            
-            bestVoice?.let { tts.voice = it }
+            val country = locale.country.ifEmpty { if (locale.language == "nl") "BE" else "" }
+            val bestVoice = tts.voices
+                ?.filter {
+                    it.locale.language == locale.language &&
+                        TextToSpeech.Engine.KEY_FEATURE_NOT_INSTALLED !in it.features
+                }
+                ?.sortedWith(
+                    compareByDescending<android.speech.tts.Voice> { it.locale.country == country }
+                        .thenByDescending { it.quality }
+                        .thenByDescending { it.isNetworkConnectionRequired }
+                        .thenBy { it.name }
+                )
+                ?.firstOrNull()
+
+            bestVoice?.let {
+                tts.voice = it
+                Log.i(TAG, "Voice: ${it.name} (${it.locale}, quality ${it.quality})")
+            }
         } catch (e: Exception) {
             Log.w(TAG, "Error selecting voice: ${e.message}")
         }

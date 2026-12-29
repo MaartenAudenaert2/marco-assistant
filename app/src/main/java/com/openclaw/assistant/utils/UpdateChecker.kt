@@ -2,7 +2,7 @@ package com.openclaw.assistant.utils
 
 import android.util.Log
 import com.openclaw.assistant.BuildConfig
-import com.google.firebase.crashlytics.FirebaseCrashlytics
+import com.openclaw.assistant.utils.NoCrashReporting as FirebaseCrashlytics
 import com.google.gson.Gson
 import com.google.gson.annotations.SerializedName
 import kotlinx.coroutines.Dispatchers
@@ -34,7 +34,10 @@ object UpdateChecker {
         
     private val gson = Gson()
 
-    suspend fun checkUpdate(currentVersion: String): UpdateInfo? = withContext(Dispatchers.IO) {
+    // Own build: never offer the upstream APK as an update.
+    suspend fun checkUpdate(currentVersion: String): UpdateInfo? = null
+
+    private suspend fun upstreamCheck(currentVersion: String): UpdateInfo? = withContext(Dispatchers.IO) {
         try {
             val request = Request.Builder()
                 .url(GITHUB_API_URL)

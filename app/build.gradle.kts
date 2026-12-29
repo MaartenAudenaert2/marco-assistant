@@ -7,8 +7,6 @@ plugins {
     id("org.jetbrains.kotlin.plugin.compose")
     id("kotlin-kapt")
     id("org.jetbrains.kotlin.plugin.serialization")
-    id("com.google.gms.google-services")
-    id("com.google.firebase.crashlytics")
 }
 
 // Load local.properties
@@ -85,7 +83,7 @@ android {
             isMinifyEnabled = false
             // CI sets FIREBASE_ENABLED=false for fork PRs so the APK launches without a real API key.
             // Defaults to true for local development.
-            val firebaseEnabled = System.getenv("FIREBASE_ENABLED")?.toBooleanStrictOrNull() ?: true
+            val firebaseEnabled = false
             buildConfigField("boolean", "FIREBASE_ENABLED", firebaseEnabled.toString())
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
@@ -94,7 +92,7 @@ android {
         }
         release {
             isMinifyEnabled = true
-            buildConfigField("boolean", "FIREBASE_ENABLED", "true")
+            buildConfigField("boolean", "FIREBASE_ENABLED", "false")
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro"
@@ -257,9 +255,6 @@ dependencies {
     implementation("androidx.room:room-ktx:$roomVersion")
     kapt("androidx.room:room-compiler:$roomVersion")
 
-    // Firebase
-    implementation(platform("com.google.firebase:firebase-bom:33.7.0"))
-    implementation("com.google.firebase:firebase-crashlytics")
 
     // QR Code Scanning (Google Code Scanner — no camera permission required)
     implementation("com.google.android.gms:play-services-code-scanner:16.1.0")

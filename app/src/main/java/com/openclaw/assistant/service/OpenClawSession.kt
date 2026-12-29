@@ -9,7 +9,7 @@ import android.speech.SpeechRecognizer
 import android.util.Log
 import android.view.LayoutInflater
 import com.openclaw.assistant.BuildConfig
-import com.google.firebase.crashlytics.FirebaseCrashlytics
+import com.openclaw.assistant.utils.NoCrashReporting as FirebaseCrashlytics
 import android.view.View
 import android.view.ViewGroup
 import android.widget.FrameLayout
