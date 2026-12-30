@@ -33,6 +33,14 @@ class HermesApiServerClientTest {
         assertTrue(body.contains("\"stream\":false"))
     }
 
+    @Test fun `the chosen thinking level goes along with a request`() {
+        val messages = listOf(AgentMessage.user("hi"))
+        val expected = "\"model_options\":{\"reasoning\":{\"effort\":\"high\"}}"
+        assertTrue(client().buildRunsRequestBody(messages, "s", "high").contains(expected))
+        assertTrue(client().buildChatRequestBody(messages, stream = false, reasoningEffort = "high").contains(expected))
+        assertTrue(!client().buildRunsRequestBody(messages, "s").contains("model_options"))
+    }
+
     @Test fun `runs body includes Hermes input and message history`() {
         val body = client(useRunsApi = true).buildRunsRequestBody(
             listOf(

@@ -514,7 +514,14 @@ fun MainNavHost(
                         selected  = selectedTab == tab,
                         onClick   = { selectedTab = tab },
                         icon      = { Icon(tab.icon, contentDescription = null) },
-                        label     = { Text(stringResource(tab.labelResId)) }
+                        label     = { Text(stringResource(tab.labelResId), maxLines = 1, fontSize = 11.sp) },
+                        colors    = NavigationBarItemDefaults.colors(
+                            selectedIconColor = MaterialTheme.colorScheme.primary,
+                            selectedTextColor = MaterialTheme.colorScheme.primary,
+                            indicatorColor = androidx.compose.ui.graphics.Color.Transparent,
+                            unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                            unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
                     )
                 }
             }
@@ -700,31 +707,67 @@ fun MainScreen(
         }
     }
 
-    Scaffold(
-        topBar = {
-            TopAppBar(
-                title = { Text(stringResource(R.string.app_name)) },
-                actions = {
-                    val context = LocalContext.current
-                    IconButton(onClick = {
-                        try {
-                            val intent = Intent(Intent.ACTION_VIEW, Uri.parse("https://ko-fi.com/R5R51S97C4"))
-                            context.startActivity(intent)
-                        } catch (e: ActivityNotFoundException) {
-                            // No browser available; ignore
-                        }
-                    }) {
-                        Icon(Icons.Default.VolunteerActivism, contentDescription = stringResource(R.string.credits_support_kofi_button))
-                    }
-                    IconButton(onClick = { showHowToUse = true }) {
-                        Icon(Icons.AutoMirrored.Filled.HelpOutline, contentDescription = stringResource(R.string.how_to_use))
-                    }
-                    IconButton(onClick = onOpenSettings) {
-                        Icon(Icons.Default.Settings, contentDescription = stringResource(R.string.settings_title))
-                    }
+    // Own build: the start page of the Marco design.
+    val homeScope = rememberCoroutineScope()
+    val backendManager = remember { com.openclaw.assistant.backend.BackendManager.getInstance(context) }
+    val backends by backendManager.backends.collectAsState()
+    val hermes = remember(backends) {
+        backends.firstOrNull { it.enabled && it.type == com.openclaw.assistant.backend.BackendType.HERMES_API_SERVER }
+    }
+    val chatRepository = remember { com.openclaw.assistant.data.repository.ChatRepository.getInstance(context) }
+    var hermesOk by remember { mutableStateOf<Boolean?>(null) }
+    var todayId by remember { mutableStateOf<String?>(null) }
+    var todayPreview by remember { mutableStateOf<String?>(null) }
+    var showDetails by rememberSaveable { mutableStateOf(false) }
+    var resumes by remember { mutableStateOf(0) }
+    var thinking by remember { mutableStateOf(com.openclaw.assistant.backend.ThinkingLevel.of(settings.thinkingLevel)) }
+    DisposableEffect(lifecycleOwner) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME) resumes++
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
+    LaunchedEffect(hermes?.id, hermes?.updatedAt, resumes) {
+        val config = hermes ?: return@LaunchedEffect
+        hermesOk = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+            runCatching { com.openclaw.assistant.backend.AgentClientFactory.create(config).testConnection().ok }
+                .getOrDefault(false)
+        }
+    }
+    LaunchedEffect(resumes) {
+        thinking = com.openclaw.assistant.backend.ThinkingLevel.of(settings.thinkingLevel)
+        val latest = chatRepository.getLatestSession()
+            ?.takeIf { com.openclaw.assistant.backend.DailyChat.isFromToday(it.createdAt, System.currentTimeMillis()) }
+        todayId = latest?.id
+        todayPreview = null
+        if (latest != null) {
+            chatRepository.getMessages(latest.id).collect { messages ->
+                todayPreview = messages.lastOrNull()?.let {
+                    com.openclaw.assistant.ui.home.HomeText.preview(it.content, it.isUser)
                 }
-            )
-        },
+            }
+        }
+    }
+    val link = when {
+        hermes != null -> when (hermesOk) {
+            null -> com.openclaw.assistant.ui.home.Link.CHECKING
+            true -> com.openclaw.assistant.ui.home.Link.OK
+            else -> com.openclaw.assistant.ui.home.Link.DOWN
+        }
+        nodeConnected -> com.openclaw.assistant.ui.home.Link.OK
+        isConfigured -> com.openclaw.assistant.ui.home.Link.DOWN
+        else -> com.openclaw.assistant.ui.home.Link.NOT_SET
+    }
+    fun openChat(sessionId: String? = null, question: String? = null) {
+        context.startActivity(Intent(context, ChatActivity::class.java).apply {
+            sessionId?.let { putExtra(ChatActivity.EXTRA_SESSION_ID, it) }
+            question?.let { putExtra(ChatActivity.EXTRA_SEND_TEXT, it) }
+        })
+    }
+
+    Scaffold(
+        contentWindowInsets = WindowInsets(0),
         snackbarHost = { SnackbarHost(snackbarHostState) }
     ) { paddingValues ->
         Column(
@@ -732,7 +775,8 @@ fun MainScreen(
                 .fillMaxSize()
                 .padding(paddingValues)
                 .verticalScroll(rememberScrollState())
-                .padding(16.dp),
+                .padding(horizontal = 20.dp, vertical = 8.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
             if (pendingGatewayTrust != null) {
@@ -741,6 +785,89 @@ fun MainScreen(
                     onAccept = { runtime.acceptGatewayTrustPrompt() },
                     onDecline = { runtime.declineGatewayTrustPrompt() }
                 )
+            }
+            com.openclaw.assistant.ui.home.HomeHeader(
+                link = link,
+                backendName = if (hermes == null && (nodeConnected || isConfigured)) "OpenClaw" else "Hermes",
+            )
+            // Show alert if missing scope error is present
+            if (missingScopeError != null) {
+                MissingScopeCard(error = missingScopeError!!, onClick = onOpenSettings)
+                            }
+
+            // Show pairing required banner
+            if (isPairingRequired && deviceId != null) {
+                PairingRequiredCard(deviceId = deviceId, displayName = displayName)
+                            }
+
+            // Show operator offline warning (node connected but operator not authorized)
+            if (isOperatorOffline && deviceId != null) {
+                OperatorOfflineCard(deviceId = deviceId, displayName = displayName)
+                            }
+
+            if (!isConfigured && !nodeConnected && hermes == null) {
+                WarningCard(message = stringResource(R.string.setup_required_hint), onClick = onOpenSettings)
+            }
+
+            Spacer(modifier = Modifier.height(36.dp))
+            // Marco's own wake word, not the list of both targets.
+            val marcoWakeWord = settings.hermesWakeWord.ifBlank { displayWakeWord }.replaceFirstChar { it.uppercase() }
+            com.openclaw.assistant.ui.home.TalkButton(
+                onTalk = {
+                    if (isAssistantSet) {
+                        context.startService(Intent(context, OpenClawAssistantService::class.java).apply {
+                            action = OpenClawAssistantService.ACTION_SHOW_ASSISTANT
+                        })
+                    } else {
+                        onOpenAssistantSettings()
+                    }
+                },
+            )
+
+            Spacer(modifier = Modifier.height(28.dp))
+            com.openclaw.assistant.ui.home.Suggestions(onAsk = { openChat(question = it) })
+            com.openclaw.assistant.ui.home.TodayCard(preview = todayPreview, onOpen = { openChat(sessionId = todayId) })
+
+            com.openclaw.assistant.ui.home.ThinkingChip(selected = thinking) {
+                settings.thinkingLevel = it.effort
+                thinking = it
+            }
+
+            TextButton(onClick = { showDetails = !showDetails }) {
+                Text(
+                    stringResource(if (missingPermissions.isEmpty()) R.string.home_details else R.string.home_details_attention),
+                    fontSize = 13.sp,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+            if (showDetails) {
+                Column(modifier = Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                com.openclaw.assistant.ui.home.StateTile(
+                    title = stringResource(R.string.home_side_button),
+                    state = stringResource(if (isAssistantSet) R.string.home_on else R.string.home_off),
+                    on = isAssistantSet,
+                    modifier = Modifier.weight(1f),
+                    onClick = onOpenAssistantSettings,
+                )
+                com.openclaw.assistant.ui.home.StateTile(
+                    title = stringResource(R.string.home_wake_word),
+                    state = stringResource(
+                        R.string.home_wake_state,
+                        marcoWakeWord,
+                        stringResource(if (hotwordEnabled) R.string.home_on else R.string.home_off).lowercase(),
+                    ),
+                    on = hotwordEnabled,
+                    modifier = Modifier.weight(1f),
+                    onClick = {
+                        val enabled = !hotwordEnabled
+                        (context as? MainActivity)?.toggleHotwordService(enabled)
+                        hotwordEnabled = enabled
+                    },
+                )
+            }
+            TextButton(onClick = { showHowToUse = true }) {
+                Text(stringResource(R.string.how_to_use))
             }
             val displayStatusText = when (nodeStatusText) {
                 "Operator Online (Node Offline)" -> stringResource(R.string.status_operator_online_node_offline)
@@ -754,24 +881,6 @@ fun MainScreen(
                 onOpenClawTest = { runtime.connectManual() },
             )
             Spacer(modifier = Modifier.height(12.dp))
-            // Show alert if missing scope error is present
-            if (missingScopeError != null) {
-                MissingScopeCard(error = missingScopeError!!, onClick = onOpenSettings)
-                Spacer(modifier = Modifier.height(16.dp))
-            }
-
-            // Show pairing required banner
-            if (isPairingRequired && deviceId != null) {
-                PairingRequiredCard(deviceId = deviceId, displayName = displayName)
-                Spacer(modifier = Modifier.height(16.dp))
-            }
-
-            // Show operator offline warning (node connected but operator not authorized)
-            if (isOperatorOffline && deviceId != null) {
-                OperatorOfflineCard(deviceId = deviceId, displayName = displayName)
-                Spacer(modifier = Modifier.height(16.dp))
-            }
-
             // === CAPABILITIES CONTROLS ===
             Text(
                 text = stringResource(R.string.permissions_for_agent_voice_title),
@@ -913,39 +1022,9 @@ fun MainScreen(
                 Spacer(modifier = Modifier.height(16.dp))
             }
 
-            // Quick Actions
-            Text(text = stringResource(R.string.activation_methods), fontSize = 18.sp, fontWeight = FontWeight.Bold, modifier = Modifier.fillMaxWidth())
-            Spacer(modifier = Modifier.height(12.dp))
-
-            val displayWakeWord = settings.getWakeWordDisplayName()
-
-            Row(modifier = Modifier.fillMaxWidth().height(IntrinsicSize.Max), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                CompactActionCard(
-                    modifier = Modifier.weight(1f).fillMaxHeight(),
-                    icon = Icons.Default.Home,
-                    title = stringResource(R.string.home_button),
-                    description = if (isAssistantSet) "ON" else "OFF",
-                    isActive = isAssistantSet,
-                    onClick = onOpenAssistantSettings,
-                    showInfoIcon = true,
-                    onInfoClick = { showTroubleshooting = true }
-                )
-                CompactActionCard(
-                    modifier = Modifier.weight(1f).fillMaxHeight(),
-                    icon = if (hotwordEnabled) Icons.Default.Mic else Icons.Default.MicOff,
-                    title = stringResource(R.string.wake_word),
-                    description = "$displayWakeWord (${if (hotwordEnabled) "ON" else "OFF"})",
-                    showSwitch = true,
-                    switchValue = hotwordEnabled,
-                    onSwitchChange = { enabled ->
-                        (context as? MainActivity)?.toggleHotwordService(enabled)
-                        hotwordEnabled = enabled
-                    },
-                    isActive = hotwordEnabled,
-                    showInfoIcon = false
-                )
+            TextButton(onClick = { showTroubleshooting = true }) {
+                Text(stringResource(R.string.home_side_button_help))
             }
-
             // Wake word debug log panel
             if (wakeWordDebugEnabled && hotwordEnabled) {
                 Spacer(modifier = Modifier.height(12.dp))
@@ -955,23 +1034,7 @@ fun MainScreen(
                 )
             }
 
-            Spacer(modifier = Modifier.height(24.dp))
-
-            val chatContext = LocalContext.current
-            Button(
-                onClick = { chatContext.startActivity(Intent(chatContext, SessionListActivity::class.java)) },
-                modifier = Modifier.fillMaxWidth().height(56.dp),
-                shape = RoundedCornerShape(16.dp)
-            ) {
-                Icon(Icons.AutoMirrored.Filled.Chat, contentDescription = null)
-                Spacer(modifier = Modifier.width(12.dp))
-                Text(stringResource(R.string.open_chat), fontSize = 18.sp, fontWeight = FontWeight.Medium)
-            }
-
-            // Legacy warning if ONLY legacy is configured and fails
-            if (!isConfigured && !nodeConnected) {
-                Spacer(modifier = Modifier.height(24.dp))
-                WarningCard(message = stringResource(R.string.setup_required_hint), onClick = onOpenSettings)
+                }
             }
         }
     }

@@ -104,6 +104,7 @@ class ChatActivity : ComponentActivity() {
     companion object {
         const val EXTRA_SESSION_ID = "EXTRA_SESSION_ID"
         const val EXTRA_SESSION_TITLE = "EXTRA_SESSION_TITLE"
+        const val EXTRA_SEND_TEXT = "EXTRA_SEND_TEXT"
     }
 
     private val viewModel: ChatViewModel by viewModels()
@@ -145,6 +146,10 @@ class ChatActivity : ComponentActivity() {
         val extraTitle = intent.getStringExtra(EXTRA_SESSION_TITLE)
         intent.getStringExtra(EXTRA_SESSION_ID)?.let { sessionId ->
             viewModel.selectSessionOnStart(sessionId, extraTitle)
+        }
+        // Own build: a question tapped on the start page. Only once, not again after a rotation.
+        if (savedInstanceState == null) {
+            intent.getStringExtra(EXTRA_SEND_TEXT)?.let { viewModel.sendInTodaysChat(it) }
         }
 
         // Initialize TTS with Activity context (important for MIUI!)
@@ -617,8 +622,9 @@ fun DateHeader(dateText: String) {
 fun MessageBubble(message: ChatMessage) {
     val isUser = message.isUser
     val alignment = if (isUser) Alignment.CenterEnd else Alignment.CenterStart
-    val containerColor = if (isUser) Color(0xFFFFBCA3) else Color(0xFFE8F5E9) // Light green for AI
-    val contentColor = Color(0xFF1E1E1E) // Dark grey for both
+    // Own build: bubbles in the colours of the Marco design.
+    val containerColor = if (isUser) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceContainerHigh
+    val contentColor = if (isUser) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurface
 
     // Friendly rounded shapes with tail on sender's side
     val shape = if (isUser) {

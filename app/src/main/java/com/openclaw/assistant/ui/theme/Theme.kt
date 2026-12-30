@@ -13,18 +13,44 @@ import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalView
 import androidx.core.view.WindowCompat
 
+// Own build: the colours of the Marco design, used by every screen.
+private val Orange = Color(0xFFFF6B3D)
+private val Night = Color(0xFF101012)
+private val Ink = Color(0xFFF2F2F3)
+private val Muted = Color(0xFFA6A6AE)
+private val Card = Color(0xFF1D1D21)
+
 private val OpenClawColorScheme = darkColorScheme(
-    primary = OpenClawOrange,
-    secondary = OpenClawPopYellow,
-    tertiary = OpenClawOrange,
-    background = OpenClawDarkGrey,
-    surface = OpenClawSurfaceGrey,
-    onPrimary = Color.White,
-    onSecondary = Color.White,
-    onTertiary = Color.White,
-    onBackground = OpenClawTextPrimary,
-    onSurface = OpenClawTextPrimary,
-    error = OpenClawError
+    primary = Orange,
+    onPrimary = Color(0xFF1B0B05),
+    primaryContainer = Color(0xFF3A1F15),
+    onPrimaryContainer = Color(0xFFFFD9CC),
+    secondary = Color(0xFF3DD68C),
+    onSecondary = Color(0xFF062016),
+    secondaryContainer = Color(0xFF2A2A30),
+    onSecondaryContainer = Ink,
+    tertiary = Color(0xFF7AA2FF),
+    onTertiary = Color(0xFF0A1330),
+    tertiaryContainer = Color(0xFF1C2540),
+    onTertiaryContainer = Color(0xFFDCE4FF),
+    background = Night,
+    onBackground = Ink,
+    surface = Night,
+    onSurface = Ink,
+    surfaceVariant = Card,
+    onSurfaceVariant = Muted,
+    surfaceTint = Color(0xFF2A2A30),
+    surfaceContainerLowest = Color(0xFF0C0C0E),
+    surfaceContainerLow = Color(0xFF19191C),
+    surfaceContainer = Color(0xFF141416),
+    surfaceContainerHigh = Card,
+    surfaceContainerHighest = Color(0xFF25252A),
+    outline = Color(0xFF4A4A53),
+    outlineVariant = Color(0xFF2E2E33),
+    error = Color(0xFFFF6B6B),
+    onError = Color(0xFF2B0A0A),
+    errorContainer = Color(0xFF3A1A1A),
+    onErrorContainer = Color(0xFFFFD5D5),
 )
 
 // Manrope TTF not bundled — use system sans-serif to avoid FontNotFoundException

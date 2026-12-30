@@ -946,7 +946,7 @@
     <string name="tab_nav_bridge">Bridge</string>
     <string name="tab_nav_canvas">Canvas</string>
     <string name="tab_nav_settings">Settings</string>
-    <string name="tab_nav_cron">Cron</string>
+    <string name="tab_nav_cron">Tasks</string>
     <string name="cron_title">Cron Jobs</string>
     <string name="cron_no_jobs">No cron jobs scheduled</string>
     <string name="cron_add_job">Add Job</string>
@@ -1057,4 +1057,33 @@
     <string name="delete_today_chats_message">All chats used today are removed from this phone. This cannot be undone.</string>
     <string name="delete_today_chats_confirm">Delete</string>
     <string name="delete_today_chats_cancel">Cancel</string>
+    <!-- Own build: start page -->
+    <string name="home_checking">Checking %1$s…</string>
+    <string name="home_connected">Connected to %1$s</string>
+    <string name="home_unreachable">Cannot reach %1$s</string>
+    <string name="home_not_set">Not set up yet</string>
+    <string name="home_talk_to">Talk to Marco</string>
+    <string name="home_tap_to_talk">Tap to talk</string>
+    <string name="home_suggest_agenda">My agenda today</string>
+    <string name="home_ask_agenda">Wat staat er vandaag in mijn agenda?</string>
+    <string name="home_suggest_lights">Lights off</string>
+    <string name="home_ask_lights">Zet alle lampen uit.</string>
+    <string name="home_suggest_tv">Continue watching on TV</string>
+    <string name="home_ask_tv">Speel de volgende aflevering van de serie die ik aan het kijken was op de tv.</string>
+    <string name="home_suggest_server">How is the server?</string>
+    <string name="home_ask_server">Hoe is het met de server? Zijn er updates of problemen?</string>
+    <string name="home_thinking">Thinking: %1$s</string>
+    <string name="home_thinking_low">Low</string>
+    <string name="home_thinking_medium">Medium</string>
+    <string name="home_thinking_high">High</string>
+    <string name="home_today_chat">Today’s conversation</string>
+    <string name="home_today_empty">Nothing said yet today</string>
+    <string name="home_side_button">Side button</string>
+    <string name="home_wake_word">Wake word</string>
+    <string name="home_on">On</string>
+    <string name="home_off">Off</string>
+    <string name="home_wake_state">“%1$s” %2$s</string>
+    <string name="home_details">More</string>
+    <string name="home_details_attention">More (needs a look)</string>
+    <string name="home_side_button_help">Side button not working?</string>
 </resources>

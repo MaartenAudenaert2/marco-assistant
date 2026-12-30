@@ -20,6 +20,7 @@ data class AgentSendOptions(
     val sessionId: String? = null,
     val stream: Boolean = true,
     val modelOverride: String? = null,
+    val reasoningEffort: String? = null,
     val stopOnDispose: Boolean = true,
     val extra: Map<String, String> = emptyMap(),
 )

@@ -21,6 +21,10 @@ This is a modified version of [yuga-hashimoto/openclaw-assistant](https://github
 - Links are clickable.
 - A button to turn reading aloud on or off.
 
+### Start page and look
+- A calm, dark start page with one big microphone button, a row of ready-made questions, today's conversation, and the rest behind "More". The same colours on every screen, chat bubbles included.
+- **Thinking level** (Low, Medium, High): tap it on the start page, or say "denkniveau hoog", "denk harder" or "denk sneller". It is sent along with each request to Hermes.
+
 ### Privacy and updates
 - Firebase and Crashlytics are removed.
 - The app never offers the original project's APK as an update.

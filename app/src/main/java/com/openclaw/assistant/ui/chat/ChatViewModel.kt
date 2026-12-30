@@ -516,6 +516,14 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
         return target?.type == com.openclaw.assistant.backend.BackendType.OPENCLAW_GATEWAY
     }
 
+    /** Own build: send a ready-made question, after today's chat has been chosen. */
+    fun sendInTodaysChat(text: String) {
+        viewModelScope.launch {
+            if (!useNodeChat) todaysSession()
+            sendMessage(text)
+        }
+    }
+
     fun sendMessage(text: String) {
         if (text.isBlank() && _uiState.value.attachments.isEmpty()) return
 

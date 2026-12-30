@@ -69,6 +69,9 @@ object PrimaryBackendDispatcher {
         agentId: String?,
     ): Reply {
         val client = AgentClientFactory.create(target)
+        // Own build: "denkniveau hoog" and the like change the level from this message on.
+        val settings = com.openclaw.assistant.data.SettingsRepository.getInstance(context)
+        ThinkingLevel.fromSpeech(userText)?.let { settings.thinkingLevel = it.effort }
         val collected = StringBuilder()
         val run = AgentDiagnostics.beginMessage(context, target, userText.length)
         try {
@@ -77,6 +80,7 @@ object PrimaryBackendDispatcher {
                 options = AgentSendOptions(
                     sessionId = sessionId,
                     stream = target.useStreaming,
+                    reasoningEffort = settings.thinkingLevel.takeIf { target.type == BackendType.HERMES_API_SERVER },
                     extra = mapOf("agentId" to agentId.orEmpty()),
                 ),
             ).collect { event ->

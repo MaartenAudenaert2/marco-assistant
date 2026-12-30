@@ -4,6 +4,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOn
+import kotlinx.serialization.json.JsonObjectBuilder
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
@@ -141,8 +142,9 @@ class HermesApiServerClient(
         return cancelled
     }
 
-    internal fun buildChatRequestBody(messages: List<AgentMessage>, stream: Boolean): String =
+    internal fun buildChatRequestBody(messages: List<AgentMessage>, stream: Boolean, reasoningEffort: String? = null): String =
         buildJsonObject {
+            putThinking(reasoningEffort)
             put("model", modelName)
             put("stream", stream)
             put("messages", buildJsonArray {
@@ -155,8 +157,13 @@ class HermesApiServerClient(
             })
         }.toString()
 
-    internal fun buildRunsRequestBody(messages: List<AgentMessage>, sessionId: String? = null): String =
+    internal fun buildRunsRequestBody(
+        messages: List<AgentMessage>,
+        sessionId: String? = null,
+        reasoningEffort: String? = null,
+    ): String =
         buildJsonObject {
+            putThinking(reasoningEffort)
             put("model", modelName)
             put("input", runsInput(messages))
             // Own build: without this every run is a new conversation on the server.
@@ -171,6 +178,12 @@ class HermesApiServerClient(
             })
         }.toString()
 
+    // Own build: how long the model may think for this one request.
+    private fun JsonObjectBuilder.putThinking(effort: String?) {
+        if (effort.isNullOrBlank()) return
+        put("model_options", buildJsonObject { put("reasoning", buildJsonObject { put("effort", effort) }) })
+    }
+
     private fun runsInput(messages: List<AgentMessage>): String =
         messages.lastOrNull { it.role.equals("user", ignoreCase = true) }?.content
             ?: messages.lastOrNull()?.content
@@ -183,7 +196,7 @@ class HermesApiServerClient(
         emit(AgentEvent.Started())
         val selectedBaseUrl = resolveBaseUrl()
         val stream = options.stream && config.useStreaming
-        val body = buildChatRequestBody(messages, stream).toRequestBody(JSON_MEDIA)
+        val body = buildChatRequestBody(messages, stream, options.reasoningEffort).toRequestBody(JSON_MEDIA)
         val req = authed(
             Request.Builder().url(HermesUrl.chatCompletionsUrl(selectedBaseUrl)).post(body),
         ).also { if (stream) it.header("Accept", "text/event-stream") }.build()
@@ -232,7 +245,7 @@ class HermesApiServerClient(
         options: AgentSendOptions,
     ): Flow<AgentEvent> = flow {
         val selectedBaseUrl = resolveBaseUrl()
-        val createBody = buildRunsRequestBody(messages, options.sessionId).toRequestBody(JSON_MEDIA)
+        val createBody = buildRunsRequestBody(messages, options.sessionId, options.reasoningEffort).toRequestBody(JSON_MEDIA)
 
         val createReq = authed(Request.Builder().url(HermesUrl.runsUrl(selectedBaseUrl)).post(createBody)).build()
         val createCall = httpClient.newCall(createReq)

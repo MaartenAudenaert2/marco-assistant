@@ -54,6 +54,11 @@ class SettingsRepository(context: Context) {
 
 
     // Hotword enabled
+    // Own build: sent along with every request to Hermes.
+    var thinkingLevel: String
+        get() = prefs.getString("thinking_level", "low") ?: "low"
+        set(value) = prefs.edit().putString("thinking_level", value).apply()
+
     var hotwordEnabled: Boolean
         get() = prefs.getBoolean(KEY_HOTWORD_ENABLED, false)
         set(value) = prefs.edit().putBoolean(KEY_HOTWORD_ENABLED, value).apply()
