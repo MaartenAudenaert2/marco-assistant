@@ -565,6 +565,7 @@ fun MainNavHost(
                             }
                         },
                         onDeleteSession     = { id, gw -> sessionListViewModel.deleteSession(id, gw) },
+                        onDeleteToday       = { sessionListViewModel.deleteToday() },
                         onRenameSession     = { id, nm, gw -> sessionListViewModel.renameSession(id, nm, gw) }
                     )
                 }

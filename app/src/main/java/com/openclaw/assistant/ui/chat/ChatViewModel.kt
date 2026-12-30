@@ -64,6 +64,7 @@ data class ChatUiState(
     val pendingGatewayTrust: com.openclaw.assistant.node.NodeRuntime.GatewayTrustPrompt? = null,
     val displayName: String = "",
     val attachments: List<PendingFileAttachment> = emptyList(),
+    val readAloud: Boolean = true,
 )
 
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -146,7 +147,7 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
             android.content.IntentFilter("com.openclaw.assistant.ACTION_INTERRUPT_TTS"),
             androidx.core.content.ContextCompat.RECEIVER_NOT_EXPORTED
         )
-        _uiState.update { it.copy(isNodeChatMode = shouldUseNodeChatForCurrentTarget()) }
+        _uiState.update { it.copy(isNodeChatMode = shouldUseNodeChatForCurrentTarget(), readAloud = settings.chatReadAloud) }
         viewModelScope.launch {
             combine(
                 com.openclaw.assistant.backend.BackendRepository.getInstance(app).backends,
@@ -277,13 +278,7 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
             // Initial session setup (skip if already set via Intent)
             viewModelScope.launch {
                 if (_currentSessionId.value != null) return@launch
-                val latest = chatRepository.getLatestSession()
-                if (latest != null) {
-                    _currentSessionId.value = latest.id
-                    settings.sessionId = latest.id
-                } else {
-                    createNewSession()
-                }
+                todaysSession()
             }
         }
 
@@ -344,13 +339,35 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
             nodeRuntime.refreshChatSessions()
             return
         }
-        viewModelScope.launch {
-            val simpleDateFormat = java.text.SimpleDateFormat("MM/dd HH:mm", Locale.getDefault())
-            val app = getApplication<Application>()
-            val newId = chatRepository.createSession(String.format(app.getString(com.openclaw.assistant.R.string.chat_session_title_format), simpleDateFormat.format(java.util.Date())))
-            _currentSessionId.value = newId
-            settings.sessionId = newId // Sync for API use
-        }
+        viewModelScope.launch { startNewLocalSession() }
+    }
+
+    private suspend fun startNewLocalSession(): String {
+        val simpleDateFormat = java.text.SimpleDateFormat("MM/dd HH:mm", Locale.getDefault())
+        val app = getApplication<Application>()
+        val newId = chatRepository.createSession(String.format(app.getString(com.openclaw.assistant.R.string.chat_session_title_format), simpleDateFormat.format(java.util.Date())))
+        _currentSessionId.value = newId
+        settings.sessionId = newId // Sync for API use
+        return newId
+    }
+
+    private fun isFromToday(session: com.openclaw.assistant.data.local.entity.SessionEntity) =
+        com.openclaw.assistant.backend.DailyChat.isFromToday(session.createdAt, System.currentTimeMillis())
+
+    /** The chat a message typed now belongs in: an older chat stays readable, but is not added to. */
+    private suspend fun sessionForToday(sessionId: String): String {
+        // A chat that was deleted meanwhile counts as gone, not as today's.
+        val current = chatRepository.getSession(sessionId)
+        return if (current != null && isFromToday(current)) sessionId else todaysSession()
+    }
+
+    private suspend fun todaysSession(): String {
+        val id = com.openclaw.assistant.backend.DailyChat.chatFor(
+            { chatRepository.getLatestSession() }, System.currentTimeMillis(),
+        ) { startNewLocalSession() }
+        _currentSessionId.value = id
+        settings.sessionId = id
+        return id
     }
 
     fun selectSession(sessionId: String) {
@@ -569,8 +586,9 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
                     return@launch
                 }
                 // Save User Message
-                chatRepository.addMessage(sessionId, text, isUser = true)
-                sendViaHttp(sessionId, text, httpAttachments)
+                val today = sessionForToday(sessionId)
+                chatRepository.addMessage(today, text, isUser = true)
+                sendViaHttp(today, text, httpAttachments)
             } catch (e: Exception) {
                 cancelInitialFillerPhrase()
                 cancelWaitPhraseTimer()
@@ -670,7 +688,7 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
         cancelInitialFillerPhrase()
         cancelWaitPhraseTimer()
         stopAuxiliarySpeech()
-        if (settings.ttsEnabled) {
+        if (settings.chatReadAloud) {
             speak(responseText)
         } else if (lastInputWasVoice && settings.continuousMode) {
             viewModelScope.launch {
@@ -975,6 +993,16 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
         return completed && !error
     }
 
+    fun setReadAloud(on: Boolean) {
+        settings.chatReadAloud = on
+        _uiState.update { it.copy(readAloud = on) }
+        if (on) return
+        cancelInitialFillerPhrase()
+        cancelWaitPhraseTimer()
+        stopAuxiliarySpeech()
+        if (_uiState.value.isSpeaking || _uiState.value.isPreparingSpeech) stopSpeaking()
+    }
+
     fun stopSpeaking() {
         nextSpeechRequestId()
         lastInputWasVoice = false // Stop loop if manually stopped
@@ -1073,7 +1101,7 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
 
     private fun scheduleInitialFillerPhrase() {
         cancelInitialFillerPhrase()
-        if (!settings.fillerPhrasesEnabled || !settings.ttsEnabled) return
+        if (!settings.fillerPhrasesEnabled || !settings.chatReadAloud) return
         initialFillerPhraseJob = viewModelScope.launch {
             delay(INITIAL_FILLER_DELAY_MS)
             if (_uiState.value.isThinking && isActive) {
@@ -1098,7 +1126,7 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
 
     private fun startWaitPhraseTimer() {
         waitPhraseJob?.cancel()
-        if (!settings.fillerPhrasesEnabled || !settings.ttsEnabled) return
+        if (!settings.fillerPhrasesEnabled || !settings.chatReadAloud) return
         waitPhraseJob = viewModelScope.launch {
             delay(5000) // 5秒待機
             if (_uiState.value.isThinking && isActive) {

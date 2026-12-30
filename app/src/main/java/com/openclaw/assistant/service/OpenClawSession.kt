@@ -270,17 +270,7 @@ class OpenClawSession(
         } else {
             scope.launch {
                 try {
-                    val latestSession = if (settings.resumeLatestSession) chatRepository.getLatestSession() else null
-                    if (latestSession != null) {
-                        currentSessionId = latestSession.id
-                        Log.d(TAG, "Resuming latest session: $currentSessionId")
-                    } else {
-                        currentSessionId = chatRepository.createSession(title = String.format(context.getString(R.string.default_session_title_format), java.text.SimpleDateFormat("HH:mm", java.util.Locale.getDefault()).format(java.util.Date())))
-                        Log.d(TAG, "Created new session: $currentSessionId")
-                    }
-
-                    // Store this ID in settings so ChatActivity and API calls use it
-                    currentSessionId?.let { settings.sessionId = it }
+                    currentSessionId = todaysChat()
                 } catch (e: Exception) {
                     Log.e(TAG, "Failed to handle session", e)
                     if (BuildConfig.FIREBASE_ENABLED) {
@@ -578,13 +568,16 @@ class OpenClawSession(
                 errorMessage.value = context.getString(R.string.av_settings_no_hermes)
                 return@launch
             }
+            // Own build: keep the spoken question in today's chat and answer it under that same chat.
+            val chatId = if (isOpenClawVoiceTarget()) null else todaysChat()
+            chatId?.let { chatRepository.addMessage(it, message, isUser = true) }
             val primaryReply = try {
                 if (voiceBackendId != null) {
                     com.openclaw.assistant.backend.PrimaryBackendDispatcher.send(
                         context = context,
                         userText = message,
                         backendId = voiceBackendId,
-                        sessionId = settings.sessionId,
+                        sessionId = chatId ?: settings.sessionId,
                         agentId = agentId,
                     )
                 } else {
@@ -619,13 +612,6 @@ class OpenClawSession(
                 currentState.value = AssistantState.ERROR
                 errorMessage.value = context.getString(R.string.av_settings_no_hermes)
                 return@launch
-            }
-
-            // Save user message to local DB only for HTTP mode
-            if (!isOpenClawVoiceTarget()) {
-                currentSessionId?.let { sessionId ->
-                    chatRepository.addMessage(sessionId, message, isUser = true)
-                }
             }
 
             if (isOpenClawVoiceTarget()) {
@@ -802,6 +788,19 @@ class OpenClawSession(
         }
     }
 
+    /** Own build: the side button talks in one chat all day, the same one the chat screen uses. */
+    private suspend fun todaysChat(): String {
+        val id = com.openclaw.assistant.backend.DailyChat.chatFor(
+            { chatRepository.getLatestSession() }, System.currentTimeMillis(),
+        ) {
+            val time = java.text.SimpleDateFormat("MM/dd HH:mm", java.util.Locale.getDefault()).format(java.util.Date())
+            chatRepository.createSession(String.format(context.getString(R.string.chat_session_title_format), time))
+        }
+        currentSessionId = id
+        settings.sessionId = id // ChatActivity and API calls use it
+        return id
+    }
+
     private suspend fun sendViaHttp(message: String) {
         val agentId = settings.defaultAgentId.takeIf { it.isNotBlank() && it != "main" }
 
@@ -813,8 +812,7 @@ class OpenClawSession(
             com.openclaw.assistant.backend.PrimaryBackendDispatcher.sendPrimary(
                 context = context,
                 userText = message,
-                sessionId = com.openclaw.assistant.backend.VoiceConversation.shared
-                    .idAt(android.os.SystemClock.elapsedRealtime()),
+                sessionId = currentSessionId ?: todaysChat(),
                 agentId = agentId,
             )
         } catch (e: Throwable) {

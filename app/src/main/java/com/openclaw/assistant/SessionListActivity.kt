@@ -27,6 +27,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.ArrowDropDown
+import androidx.compose.material.icons.filled.DeleteSweep
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Card
@@ -119,6 +120,7 @@ class SessionListActivity : ComponentActivity() {
                     onDeleteSession = { sessionId, isGateway ->
                         viewModel.deleteSession(sessionId, isGateway)
                     },
+                    onDeleteToday = { viewModel.deleteToday() },
                     onRenameSession = { sessionId, newName, isGateway ->
                         viewModel.renameSession(sessionId, newName, isGateway)
                     }
@@ -145,9 +147,14 @@ fun SessionListScreen(
     onSessionClick: (SessionUiModel) -> Unit,
     onCreateSession: (String, Boolean, String?, String?) -> Unit,
     onDeleteSession: (String, Boolean) -> Unit,
+    onDeleteToday: () -> Unit = {},
     onRenameSession: (String, String, Boolean) -> Unit = { _, _, _ -> }
 ) {
     var sessionToDelete by remember { mutableStateOf<SessionUiModel?>(null) }
+    var confirmDeleteToday by remember { mutableStateOf(false) }
+    val hasChatFromToday = sessions.any {
+        !it.isGateway && com.openclaw.assistant.backend.DailyChat.isFromToday(it.createdAt, System.currentTimeMillis())
+    }
     var sessionToRename by remember { mutableStateOf<SessionUiModel?>(null) }
     var sessionActionTarget by remember { mutableStateOf<SessionUiModel?>(null) }
     var showTypeSelectionDialog by remember { mutableStateOf(false) }
@@ -206,6 +213,24 @@ fun SessionListScreen(
         }
     }
 
+    if (confirmDeleteToday) {
+        AlertDialog(
+            onDismissRequest = { confirmDeleteToday = false },
+            title = { Text(stringResource(R.string.delete_today_chats)) },
+            text = { Text(stringResource(R.string.delete_today_chats_message)) },
+            confirmButton = {
+                TextButton(onClick = { confirmDeleteToday = false; onDeleteToday() }) {
+                    Text(stringResource(R.string.delete_today_chats_confirm))
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { confirmDeleteToday = false }) {
+                    Text(stringResource(R.string.delete_today_chats_cancel))
+                }
+            }
+        )
+    }
+
     Scaffold(
         topBar = {
             TopAppBar(
@@ -213,6 +238,11 @@ fun SessionListScreen(
                 navigationIcon = {
                     IconButton(onClick = onBack) {
                         Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.back))
+                    }
+                },
+                actions = {
+                    IconButton(onClick = { confirmDeleteToday = true }, enabled = hasChatFromToday) {
+                        Icon(Icons.Default.DeleteSweep, contentDescription = stringResource(R.string.delete_today_chats))
                     }
                 }
             )

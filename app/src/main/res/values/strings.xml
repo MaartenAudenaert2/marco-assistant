@@ -230,6 +230,8 @@
     <string name="av_chat_no_backend">No backend</string>
     <string name="av_chat_primary_target">Primary: %1$s</string>
     <string name="chat_settings_title">Chat settings</string>
+    <string name="chat_read_aloud_on">Read aloud is on</string>
+    <string name="chat_read_aloud_off">Read aloud is off</string>
     <string name="chat_settings_backend">Backend</string>
     <string name="chat_settings_primary_backend">Use primary backend</string>
     <string name="chat_settings_openclaw_agent">OpenClaw agent</string>
@@ -1051,4 +1053,8 @@
     <string name="av_home_disconnected">Disconnected</string>
     <string name="av_home_test_ok_short">OK</string>
     <string name="av_home_test_failed_short">Failed</string>
+    <string name="delete_today_chats">Delete today\'s chats</string>
+    <string name="delete_today_chats_message">All chats used today are removed from this phone. This cannot be undone.</string>
+    <string name="delete_today_chats_confirm">Delete</string>
+    <string name="delete_today_chats_cancel">Cancel</string>
 </resources>

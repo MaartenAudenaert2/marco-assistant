@@ -1,10 +1,12 @@
 package com.openclaw.assistant.data.repository
 
 import android.content.Context
+import com.openclaw.assistant.chat.ChatCleanup
 import com.openclaw.assistant.data.local.AppDatabase
 import com.openclaw.assistant.data.local.entity.MessageEntity
 import com.openclaw.assistant.data.local.entity.SessionEntity
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.first
 import java.util.UUID
 
 class ChatRepository private constructor(context: Context) {
@@ -27,7 +29,17 @@ class ChatRepository private constructor(context: Context) {
     val allSessions: Flow<List<SessionEntity>> = chatDao.getAllSessions()
     val allSessionsWithLatestTime: Flow<List<com.openclaw.assistant.data.local.dao.SessionWithLatestMessageTime>> = chatDao.getAllSessionsWithLatestMessageTime()
 
+    /** Own build: chats not used for a week go by themselves. */
+    suspend fun deleteExpiredSessions() {
+        ChatCleanup.expired(allSessionsWithLatestTime.first(), System.currentTimeMillis())
+            .forEach { chatDao.deleteSession(it) }
+    }
+
+    suspend fun todaysSessionIds(): List<String> =
+        ChatCleanup.fromToday(allSessionsWithLatestTime.first(), System.currentTimeMillis())
+
     suspend fun createSession(title: String = "New Conversation"): String {
+        deleteExpiredSessions()
         val id = UUID.randomUUID().toString()
         val session = SessionEntity(id = id, title = title)
         chatDao.insertSession(session)
@@ -41,6 +53,8 @@ class ChatRepository private constructor(context: Context) {
     suspend fun renameSession(sessionId: String, newTitle: String) {
         chatDao.updateSessionTitle(sessionId, newTitle.trim())
     }
+
+    suspend fun getSession(sessionId: String): SessionEntity? = chatDao.getSessionById(sessionId)
 
     suspend fun getLatestSession(): SessionEntity? {
         return chatDao.getLatestSession()

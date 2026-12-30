@@ -22,7 +22,11 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.LinkAnnotation
+import androidx.compose.ui.text.TextLinkStyles
 import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.style.TextDecoration
+import androidx.compose.ui.text.withLink
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.res.stringResource
@@ -32,7 +36,9 @@ import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import com.openclaw.assistant.R
+import com.openclaw.assistant.chat.ChatLink
 import com.openclaw.assistant.chat.ChatMarkdownPreprocessor
+import com.openclaw.assistant.chat.findChatLinks
 
 private val BASE64_IMAGE_REGEX = Regex("data:image/([a-zA-Z0-9+.-]+);base64,([A-Za-z0-9+/=\\n\\r]+)")
 
@@ -130,55 +136,72 @@ private fun splitInlineImages(text: String): List<ChatMarkdownBlock> {
   return out
 }
 
-private fun parseInlineMarkdown(text: String, inlineCodeBg: androidx.compose.ui.graphics.Color): AnnotatedString {
-  if (text.isEmpty()) return AnnotatedString("")
+private fun parseInlineMarkdown(text: String, inlineCodeBg: androidx.compose.ui.graphics.Color): AnnotatedString =
+  buildAnnotatedString { appendInline(text, inlineCodeBg) }
 
-  val out = buildAnnotatedString {
-    var i = 0
-    while (i < text.length) {
-      if (text.startsWith("**", startIndex = i)) {
-        val end = text.indexOf("**", startIndex = i + 2)
-        if (end > i + 2) {
-          withStyle(SpanStyle(fontWeight = FontWeight.SemiBold)) {
-            append(text.substring(i + 2, end))
-          }
-          i = end + 2
-          continue
-        }
-      }
-
-      if (text[i] == '`') {
-        val end = text.indexOf('`', startIndex = i + 1)
-        if (end > i + 1) {
-          withStyle(
-            SpanStyle(
-              fontFamily = FontFamily.Monospace,
-              background = inlineCodeBg,
-            ),
-          ) {
-            append(text.substring(i + 1, end))
-          }
-          i = end + 1
-          continue
-        }
-      }
-
-      if (text[i] == '*' && (i + 1 < text.length && text[i + 1] != '*')) {
-        val end = text.indexOf('*', startIndex = i + 1)
-        if (end > i + 1) {
-          withStyle(SpanStyle(fontStyle = FontStyle.Italic)) {
-            append(text.substring(i + 1, end))
-          }
-          i = end + 1
-          continue
-        }
-      }
-
-      append(text[i])
-      i += 1
-    }
+/** A message as typed, with its web addresses tappable. */
+fun linkedText(text: String): AnnotatedString = buildAnnotatedString {
+  var done = 0
+  for (link in findChatLinks(text)) {
+    append(text.substring(done, link.start))
+    appendLink(link)
+    done = link.end
   }
-  return out
+  append(text.substring(done))
+}
+
+private fun AnnotatedString.Builder.appendLink(link: ChatLink) {
+  val style = TextLinkStyles(style = SpanStyle(textDecoration = TextDecoration.Underline))
+  withLink(LinkAnnotation.Url(link.url, style)) { append(link.label) }
+}
+
+private fun AnnotatedString.Builder.appendInline(text: String, inlineCodeBg: androidx.compose.ui.graphics.Color) {
+  val links = findChatLinks(text).associateBy { it.start }
+  var i = 0
+  while (i < text.length) {
+    val link = links[i]
+    if (link != null) {
+      appendLink(link)
+      i = link.end
+      continue
+    }
+
+    if (text.startsWith("**", startIndex = i)) {
+      val end = text.indexOf("**", startIndex = i + 2)
+      if (end > i + 2) {
+        withStyle(SpanStyle(fontWeight = FontWeight.SemiBold)) {
+          appendInline(text.substring(i + 2, end), inlineCodeBg)
+        }
+        i = end + 2
+        continue
+      }
+    }
+
+    if (text[i] == '`') {
+      val end = text.indexOf('`', startIndex = i + 1)
+      if (end > i + 1) {
+        withStyle(SpanStyle(fontFamily = FontFamily.Monospace, background = inlineCodeBg)) {
+          appendInline(text.substring(i + 1, end), inlineCodeBg)
+        }
+        i = end + 1
+        continue
+      }
+    }
+
+    if (text[i] == '*' && (i + 1 < text.length && text[i + 1] != '*')) {
+      val end = text.indexOf('*', startIndex = i + 1)
+      if (end > i + 1) {
+        withStyle(SpanStyle(fontStyle = FontStyle.Italic)) {
+          appendInline(text.substring(i + 1, end), inlineCodeBg)
+        }
+        i = end + 1
+        continue
+      }
+    }
+
+    append(text[i])
+    i += 1
+  }
 }
 
 @Composable

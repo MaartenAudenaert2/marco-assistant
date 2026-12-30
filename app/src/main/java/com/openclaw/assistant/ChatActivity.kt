@@ -31,6 +31,8 @@ import androidx.compose.foundation.clickable
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.Send
+import androidx.compose.material.icons.automirrored.filled.VolumeOff
+import androidx.compose.material.icons.automirrored.filled.VolumeUp
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Mic
@@ -188,6 +190,7 @@ class ChatActivity : ComponentActivity() {
                         }
                     },
                     onBack = { finish() },
+                    onReadAloudChange = { viewModel.setReadAloud(it) },
                     onAgentSelected = { viewModel.setAgent(it) },
                     onAcceptGatewayTrust = { viewModel.acceptGatewayTrust() },
                     onDeclineGatewayTrust = { viewModel.declineGatewayTrust() },
@@ -324,6 +327,7 @@ fun ChatScreen(
     onStopSpeaking: () -> Unit,
     onInterruptAndListen: () -> Unit,
     onBack: () -> Unit,
+    onReadAloudChange: (Boolean) -> Unit = {},
     onAgentSelected: (String?) -> Unit = {},
     onAcceptGatewayTrust: () -> Unit = {},
     onDeclineGatewayTrust: () -> Unit = {},
@@ -434,6 +438,14 @@ fun ChatScreen(
                         }
                     },
                     actions = {
+                        IconButton(onClick = { onReadAloudChange(!uiState.readAloud) }) {
+                            Icon(
+                                if (uiState.readAloud) Icons.AutoMirrored.Filled.VolumeUp else Icons.AutoMirrored.Filled.VolumeOff,
+                                contentDescription = stringResource(
+                                    if (uiState.readAloud) R.string.chat_read_aloud_on else R.string.chat_read_aloud_off
+                                )
+                            )
+                        }
                         IconButton(onClick = { showChatSettings = true }) {
                             Icon(Icons.Default.Settings, contentDescription = stringResource(R.string.chat_settings_title))
                         }
@@ -634,7 +646,7 @@ fun MessageBubble(message: ChatMessage) {
                 Column(modifier = Modifier.padding(start = 12.dp, end = 12.dp, top = 10.dp, bottom = 6.dp)) {
                     if (isUser) {
                         Text(
-                            text = message.text,
+                            text = com.openclaw.assistant.ui.chat.linkedText(message.text),
                             color = contentColor,
                             fontSize = 16.sp,
                             fontWeight = androidx.compose.ui.text.font.FontWeight.Medium,

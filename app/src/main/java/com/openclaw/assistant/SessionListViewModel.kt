@@ -116,6 +116,12 @@ class SessionListViewModel(application: Application) : AndroidViewModel(applicat
         }
     }
 
+    fun deleteToday() {
+        viewModelScope.launch {
+            chatRepository.todaysSessionIds().forEach { deleteSession(it, isGateway = false) }
+        }
+    }
+
     fun deleteSession(sessionId: String, isGateway: Boolean) {
         if (isGateway) {
             viewModelScope.launch {

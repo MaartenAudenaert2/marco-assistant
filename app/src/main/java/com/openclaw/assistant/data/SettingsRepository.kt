@@ -179,6 +179,11 @@ class SettingsRepository(context: Context) {
         get() = prefs.getBoolean(KEY_TTS_ENABLED, true) // Default true as per user request
         set(value) = prefs.edit().putBoolean(KEY_TTS_ENABLED, value).apply()
 
+    /** Own build: reading answers aloud on the chat screen; the side button keeps its own setting. */
+    var chatReadAloud: Boolean
+        get() = prefs.getBoolean("chat_read_aloud", ttsEnabled)
+        set(value) = prefs.edit().putBoolean("chat_read_aloud", value).apply()
+
     // Continuous mode
     var continuousMode: Boolean
         get() = prefs.getBoolean(KEY_CONTINUOUS_MODE, true)

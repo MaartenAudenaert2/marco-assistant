@@ -13,6 +13,7 @@ import com.openclaw.assistant.bridge.WakeLockManager
 import com.openclaw.assistant.data.SettingsRepository
 import com.openclaw.assistant.node.NodeRuntime
 import java.security.Security
+import kotlinx.coroutines.launch
 
 class OpenClawApplication : Application() {
 
@@ -61,6 +62,13 @@ class OpenClawApplication : Application() {
             if (BuildConfig.FIREBASE_ENABLED) {
                 FirebaseCrashlytics.getInstance().recordException(e)
             }
+        }
+
+        // Own build: chats not used for a week go by themselves.
+        val chats = com.openclaw.assistant.data.repository.ChatRepository.getInstance(this)
+        chats.applicationScope.launch {
+            runCatching { chats.deleteExpiredSessions() }
+                .onFailure { Log.w("OpenClawApp", "Could not remove old chats", it) }
         }
 
         // One-shot migration of legacy OpenClaw single-backend settings into the
