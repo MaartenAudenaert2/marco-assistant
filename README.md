@@ -1,42 +1,42 @@
-# Marco — eigen versie van WakeHermesClaw
+# Marco — a personal build of WakeHermesClaw
 
-Een Android-spraakassistent voor [Hermes Agent](https://github.com/NousResearch/hermes-agent), aangepast voor dagelijks gebruik in het Nederlands (Vlaams).
+An Android voice assistant for [Hermes Agent](https://github.com/NousResearch/hermes-agent), adapted for everyday use in Dutch (Flemish).
 
-Dit is een aangepaste versie van [yuga-hashimoto/openclaw-assistant](https://github.com/yuga-hashimoto/openclaw-assistant) (MIT-licentie). Alles over installatie, koppelen en de overige functies staat in de [originele README](README.original.md).
+This is a modified version of [yuga-hashimoto/openclaw-assistant](https://github.com/yuga-hashimoto/openclaw-assistant) (MIT licence). For installation, pairing and all other features, see the [original README](README.original.md).
 
-## Wat is er anders dan het origineel
+## What differs from the original
 
-### Spraak
-- **Spraakherkenning via Gemini.** De app neemt zelf op en laat de opname uitschrijven door een plugin (`voice-transcribe`) op je Hermes-server. De Google-sleutel blijft op de server. Lukt dat niet, dan valt de app terug op de spraakherkenning van Android.
-- **Betere stem.** Standaard de spraakmotor van Google, met de beste stem voor je taal (Vlaams als de taal gewoon `nl` is).
+### Voice
+- **Speech recognition through Gemini.** The app records your voice itself and has it transcribed by a plugin (`voice-transcribe`) on your Hermes server, so the Google API key stays on the server. If that fails, the app falls back to Android's speech recognition.
+- **Better voice.** Google's speech engine by default, with the best voice for your language (Flemish when the language is plain `nl`).
 
-### Gesprekken
-- **Hermes onthoudt het gesprek.** De app stuurt de gespreks-id mee, zodat een vervolgvraag ("zet hem uit") begrepen wordt.
-- **Eén chat per dag**, gedeeld door de zijknop en het chatscherm. De volgende dag begint vanzelf een nieuwe.
-- **Gesproken vragen staan in de chat**, niet alleen de antwoorden.
-- **Chats van vandaag wissen** met één knop in de gesprekkenlijst.
-- **Oude chats verdwijnen vanzelf** als er 7 dagen niets in gezegd is. Dit wist alleen op de telefoon, niet op de server.
+### Conversations
+- **Hermes remembers the conversation.** The app sends the session ID along, so a follow-up ("turn it off") is understood.
+- **One chat per day**, shared by the side button and the chat screen. The next day a new one starts by itself.
+- **Spoken questions are saved in the chat**, not only the answers.
+- **Delete today's chats** with one button in the conversation list.
+- **Old chats disappear by themselves** after 7 days without a message. This only deletes them on the phone, not on the server.
 
-### Chatscherm
-- Links zijn aanklikbaar.
-- Een knop om voorlezen in de chat aan of uit te zetten.
+### Chat screen
+- Links are clickable.
+- A button to turn reading aloud on or off.
 
-### Privacy en updates
-- Firebase en Crashlytics zijn verwijderd.
-- De app biedt nooit de APK van het origineel aan als update.
+### Privacy and updates
+- Firebase and Crashlytics are removed.
+- The app never offers the original project's APK as an update.
 
-## Bouwen
+## Building
 
-Met JDK 17 en de Android SDK:
+With JDK 17 and the Android SDK:
 
 ```sh
 ./gradlew :app:assembleStandardDebug
 ```
 
-Er zitten geen API-sleutels of serveradressen in de code: die vul je zelf in de app in.
+The code contains no API keys or server addresses: you enter those in the app.
 
-De plugin `voice-transcribe` voor de server zit niet in deze repository. Zonder die plugin werkt de app met de spraakherkenning van Android.
+The `voice-transcribe` server plugin is not part of this repository. Without it, the app uses Android's speech recognition.
 
-## Licentie
+## Licence
 
-MIT, zoals het origineel. Zie [LICENSE](LICENSE).
+MIT, like the original. See [LICENSE](LICENSE).
