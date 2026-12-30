@@ -813,7 +813,8 @@ class OpenClawSession(
             com.openclaw.assistant.backend.PrimaryBackendDispatcher.sendPrimary(
                 context = context,
                 userText = message,
-                sessionId = settings.sessionId,
+                sessionId = com.openclaw.assistant.backend.VoiceConversation.shared
+                    .idAt(android.os.SystemClock.elapsedRealtime()),
                 agentId = agentId,
             )
         } catch (e: Throwable) {

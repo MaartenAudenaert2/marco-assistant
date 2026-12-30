@@ -155,10 +155,12 @@ class HermesApiServerClient(
             })
         }.toString()
 
-    internal fun buildRunsRequestBody(messages: List<AgentMessage>): String =
+    internal fun buildRunsRequestBody(messages: List<AgentMessage>, sessionId: String? = null): String =
         buildJsonObject {
             put("model", modelName)
             put("input", runsInput(messages))
+            // Own build: without this every run is a new conversation on the server.
+            if (!sessionId.isNullOrBlank()) put("session_id", sessionId)
             put("messages", buildJsonArray {
                 messages.forEach { m ->
                     add(buildJsonObject {
@@ -230,7 +232,7 @@ class HermesApiServerClient(
         options: AgentSendOptions,
     ): Flow<AgentEvent> = flow {
         val selectedBaseUrl = resolveBaseUrl()
-        val createBody = buildRunsRequestBody(messages).toRequestBody(JSON_MEDIA)
+        val createBody = buildRunsRequestBody(messages, options.sessionId).toRequestBody(JSON_MEDIA)
 
         val createReq = authed(Request.Builder().url(HermesUrl.runsUrl(selectedBaseUrl)).post(createBody)).build()
         val createCall = httpClient.newCall(createReq)

@@ -48,6 +48,17 @@ class HermesApiServerClientTest {
         assertTrue(body.contains("\"content\":\"first\""))
     }
 
+    @Test fun `runs body carries the conversation id so Hermes remembers the last turn`() {
+        val body = client(useRunsApi = true).buildRunsRequestBody(listOf(AgentMessage.user("hi")), "voice-1")
+        assertTrue(body.contains("\"session_id\":\"voice-1\""))
+    }
+
+    @Test fun `runs body leaves the conversation id out when there is none`() {
+        val c = client(useRunsApi = true)
+        assertTrue(!c.buildRunsRequestBody(listOf(AgentMessage.user("hi")), null).contains("session_id"))
+        assertTrue(!c.buildRunsRequestBody(listOf(AgentMessage.user("hi")), " ").contains("session_id"))
+    }
+
     @Test fun `tool progress event is parsed to ToolProgress`() {
         val ev = SseEvent(event = "hermes.tool.progress", data = """{"tool":"web.search","stage":"started","detail":"q=hi"}""")
         val collected = StringBuilder()

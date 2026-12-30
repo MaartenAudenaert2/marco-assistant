@@ -12,6 +12,8 @@ import android.speech.SpeechRecognizer
 import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.callbackFlow
+import kotlinx.coroutines.flow.emitAll
+import kotlinx.coroutines.flow.flow
 import java.lang.ref.WeakReference
 import java.util.Locale
 import kotlinx.coroutines.withContext
@@ -41,6 +43,16 @@ class SpeechRecognizerManager(private val context: Context) {
         return foregroundContextRef?.get() ?: context
     }
 
+    // Own build: Google's recogniser handles Dutch better than the phone's default.
+    private fun googleRecognizer(context: Context): android.content.ComponentName? {
+        val services = context.packageManager
+            .queryIntentServices(Intent(RecognitionService.SERVICE_INTERFACE), 0)
+            .map { it.serviceInfo }
+        return listOf("com.google.android.googlequicksearchbox", "com.google.android.tts")
+            .firstNotNullOfOrNull { pkg -> services.firstOrNull { it.packageName == pkg } }
+            ?.let { android.content.ComponentName(it.packageName, it.name) }
+    }
+
     /**
      * Check if speech recognition is available
      */
@@ -52,9 +64,23 @@ class SpeechRecognizerManager(private val context: Context) {
      * Start speech recognition and return results as a Flow
      * If language is null, use system default
      */
-    fun startListening(language: String? = null, silenceTimeoutMs: Long = 2500L): Flow<SpeechResult> = callbackFlow {
+    fun startListening(language: String? = null, silenceTimeoutMs: Long = 2500L): Flow<SpeechResult> = flow {
+        // Own build: Gemini through the Hermes server when it is there, else Android's recogniser.
+        val server = GeminiRecognizer.server(context)
+        if (server == null) {
+            emitAll(listenWithAndroid(language, silenceTimeoutMs))
+        } else {
+            val tag = language?.takeIf { it.isNotBlank() } ?: Locale.getDefault().toLanguageTag()
+            val flemish = if (tag == "nl" || tag == "nl-NL") "nl-BE" else tag
+            emitAll(GeminiRecognizer.listen(context, server, flemish, silenceTimeoutMs))
+        }
+    }
+
+    private fun listenWithAndroid(language: String?, silenceTimeoutMs: Long): Flow<SpeechResult> = callbackFlow {
         // Determine default language
-        val targetLanguage = language ?: Locale.getDefault().toLanguageTag()
+        // Own build: Dutch is recognised as Flemish.
+        val targetLanguage = (language?.takeIf { it.isNotBlank() } ?: Locale.getDefault().toLanguageTag())
+            .let { if (it == "nl" || it == "nl-NL") "nl-BE" else it }
         
         android.util.Log.e("SpeechRecognizerManager", "startListening called, language=$targetLanguage, isAvailable=${isAvailable()}")
 
@@ -72,7 +98,13 @@ class SpeechRecognizerManager(private val context: Context) {
             }
             val recognitionContext = recognitionContext()
             if (SpeechRecognizer.isRecognitionAvailable(recognitionContext)) {
-                recognizer = SpeechRecognizer.createSpeechRecognizer(recognitionContext)
+                val google = googleRecognizer(recognitionContext)
+                recognizer = if (google != null) {
+                    SpeechRecognizer.createSpeechRecognizer(recognitionContext, google)
+                } else {
+                    SpeechRecognizer.createSpeechRecognizer(recognitionContext)
+                }
+                android.util.Log.i("SpeechRecognizerManager", "Recognizer: ${google?.flattenToShortString() ?: "system default"}")
                 android.util.Log.d("SpeechRecognizerManager", "Created new recognizer instance")
             }
         }
