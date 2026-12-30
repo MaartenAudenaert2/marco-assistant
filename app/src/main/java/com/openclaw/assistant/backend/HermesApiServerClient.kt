@@ -142,10 +142,17 @@ class HermesApiServerClient(
         return cancelled
     }
 
-    internal fun buildChatRequestBody(messages: List<AgentMessage>, stream: Boolean, reasoningEffort: String? = null): String =
+    internal fun buildChatRequestBody(
+        messages: List<AgentMessage>,
+        stream: Boolean,
+        reasoningEffort: String? = null,
+        model: String? = null,
+        provider: String? = null,
+    ): String =
         buildJsonObject {
             putThinking(reasoningEffort)
-            put("model", modelName)
+            put("model", model ?: modelName)
+            if (provider != null) put("provider", provider)
             put("stream", stream)
             put("messages", buildJsonArray {
                 messages.forEach { m ->
@@ -161,10 +168,13 @@ class HermesApiServerClient(
         messages: List<AgentMessage>,
         sessionId: String? = null,
         reasoningEffort: String? = null,
+        model: String? = null,
+        provider: String? = null,
     ): String =
         buildJsonObject {
             putThinking(reasoningEffort)
-            put("model", modelName)
+            put("model", model ?: modelName)
+            if (provider != null) put("provider", provider)
             put("input", runsInput(messages))
             // Own build: without this every run is a new conversation on the server.
             if (!sessionId.isNullOrBlank()) put("session_id", sessionId)
@@ -196,7 +206,8 @@ class HermesApiServerClient(
         emit(AgentEvent.Started())
         val selectedBaseUrl = resolveBaseUrl()
         val stream = options.stream && config.useStreaming
-        val body = buildChatRequestBody(messages, stream, options.reasoningEffort).toRequestBody(JSON_MEDIA)
+        val body = buildChatRequestBody(messages, stream, options.reasoningEffort, options.modelOverride, options.providerOverride)
+            .toRequestBody(JSON_MEDIA)
         val req = authed(
             Request.Builder().url(HermesUrl.chatCompletionsUrl(selectedBaseUrl)).post(body),
         ).also { if (stream) it.header("Accept", "text/event-stream") }.build()
@@ -245,7 +256,8 @@ class HermesApiServerClient(
         options: AgentSendOptions,
     ): Flow<AgentEvent> = flow {
         val selectedBaseUrl = resolveBaseUrl()
-        val createBody = buildRunsRequestBody(messages, options.sessionId, options.reasoningEffort).toRequestBody(JSON_MEDIA)
+        val createBody = buildRunsRequestBody(messages, options.sessionId, options.reasoningEffort, options.modelOverride, options.providerOverride)
+            .toRequestBody(JSON_MEDIA)
 
         val createReq = authed(Request.Builder().url(HermesUrl.runsUrl(selectedBaseUrl)).post(createBody)).build()
         val createCall = httpClient.newCall(createReq)

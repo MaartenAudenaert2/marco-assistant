@@ -59,6 +59,10 @@ class SettingsRepository(context: Context) {
         get() = prefs.getString("thinking_level", "low") ?: "low"
         set(value) = prefs.edit().putString("thinking_level", value).apply()
 
+    var marcoModel: String
+        get() = prefs.getString("marco_model", "haiku") ?: "haiku"
+        set(value) = prefs.edit().putString("marco_model", value).apply()
+
     var hotwordEnabled: Boolean
         get() = prefs.getBoolean(KEY_HOTWORD_ENABLED, false)
         set(value) = prefs.edit().putBoolean(KEY_HOTWORD_ENABLED, value).apply()

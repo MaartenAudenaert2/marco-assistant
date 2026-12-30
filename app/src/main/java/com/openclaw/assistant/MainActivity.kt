@@ -721,6 +721,15 @@ fun MainScreen(
     var showDetails by rememberSaveable { mutableStateOf(false) }
     var resumes by remember { mutableStateOf(0) }
     var thinking by remember { mutableStateOf(com.openclaw.assistant.backend.ThinkingLevel.of(settings.thinkingLevel)) }
+    var marcoModel by remember { mutableStateOf(com.openclaw.assistant.backend.MarcoModel.of(settings.marcoModel)) }
+    var spentToday by remember { mutableStateOf<Double?>(null) }
+    LaunchedEffect(hermes?.id, hermes?.updatedAt, resumes) {
+        val config = hermes ?: return@LaunchedEffect
+        val midnight = java.time.LocalDate.now().atStartOfDay(java.time.ZoneId.systemDefault()).toEpochSecond()
+        spentToday = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+            com.openclaw.assistant.backend.HermesUsage.fetchCostSince(config, midnight)
+        }
+    }
     DisposableEffect(lifecycleOwner) {
         val observer = LifecycleEventObserver { _, event ->
             if (event == Lifecycle.Event.ON_RESUME) resumes++
@@ -776,7 +785,7 @@ fun MainScreen(
                 .padding(paddingValues)
                 .verticalScroll(rememberScrollState())
                 .padding(horizontal = 20.dp, vertical = 8.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
             if (pendingGatewayTrust != null) {
@@ -789,6 +798,8 @@ fun MainScreen(
             com.openclaw.assistant.ui.home.HomeHeader(
                 link = link,
                 backendName = if (hermes == null && (nodeConnected || isConfigured)) "OpenClaw" else "Hermes",
+                onHelp = { showHowToUse = true },
+                onSettings = onOpenSettings,
             )
             // Show alert if missing scope error is present
             if (missingScopeError != null) {
@@ -809,8 +820,6 @@ fun MainScreen(
                 WarningCard(message = stringResource(R.string.setup_required_hint), onClick = onOpenSettings)
             }
 
-            Spacer(modifier = Modifier.height(36.dp))
-            // Marco's own wake word, not the list of both targets.
             val marcoWakeWord = settings.hermesWakeWord.ifBlank { displayWakeWord }.replaceFirstChar { it.uppercase() }
             com.openclaw.assistant.ui.home.TalkButton(
                 onTalk = {
@@ -823,26 +832,10 @@ fun MainScreen(
                     }
                 },
             )
-
-            Spacer(modifier = Modifier.height(28.dp))
             com.openclaw.assistant.ui.home.Suggestions(onAsk = { openChat(question = it) })
             com.openclaw.assistant.ui.home.TodayCard(preview = todayPreview, onOpen = { openChat(sessionId = todayId) })
 
-            com.openclaw.assistant.ui.home.ThinkingChip(selected = thinking) {
-                settings.thinkingLevel = it.effort
-                thinking = it
-            }
-
-            TextButton(onClick = { showDetails = !showDetails }) {
-                Text(
-                    stringResource(if (missingPermissions.isEmpty()) R.string.home_details else R.string.home_details_attention),
-                    fontSize = 13.sp,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
-            if (showDetails) {
-                Column(modifier = Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 com.openclaw.assistant.ui.home.StateTile(
                     title = stringResource(R.string.home_side_button),
                     state = stringResource(if (isAssistantSet) R.string.home_on else R.string.home_off),
@@ -866,9 +859,27 @@ fun MainScreen(
                     },
                 )
             }
-            TextButton(onClick = { showHowToUse = true }) {
-                Text(stringResource(R.string.how_to_use))
+            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                com.openclaw.assistant.ui.home.ModelTile(selected = marcoModel, modifier = Modifier.weight(1f)) {
+                    settings.marcoModel = it.id
+                    marcoModel = it
+                }
+                com.openclaw.assistant.ui.home.ThinkingTile(selected = thinking, modifier = Modifier.weight(1f)) {
+                    settings.thinkingLevel = it.effort
+                    thinking = it
+                }
             }
+            com.openclaw.assistant.ui.home.CostLine(model = marcoModel, spentToday = spentToday)
+
+            TextButton(onClick = { showDetails = !showDetails }) {
+                Text(
+                    stringResource(if (missingPermissions.isEmpty()) R.string.home_details else R.string.home_details_attention),
+                    fontSize = 13.sp,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+            if (showDetails) {
+                Column(modifier = Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
             val displayStatusText = when (nodeStatusText) {
                 "Operator Online (Node Offline)" -> stringResource(R.string.status_operator_online_node_offline)
                 "Node Online (Operator Offline)" -> stringResource(R.string.status_node_online_operator_offline)

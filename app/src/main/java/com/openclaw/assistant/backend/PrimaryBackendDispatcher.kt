@@ -81,6 +81,9 @@ object PrimaryBackendDispatcher {
                     sessionId = sessionId,
                     stream = target.useStreaming,
                     reasoningEffort = settings.thinkingLevel.takeIf { target.type == BackendType.HERMES_API_SERVER },
+                    // Own build: the model picked on the start page, for the chat and the side button alike.
+                    modelOverride = MarcoModel.of(settings.marcoModel).model.takeIf { target.type == BackendType.HERMES_API_SERVER },
+                    providerOverride = MarcoModel.of(settings.marcoModel).provider.takeIf { target.type == BackendType.HERMES_API_SERVER },
                     extra = mapOf("agentId" to agentId.orEmpty()),
                 ),
             ).collect { event ->

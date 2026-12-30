@@ -1068,11 +1068,14 @@
     <string name="home_ask_agenda">Wat staat er vandaag in mijn agenda?</string>
     <string name="home_suggest_lights">Lights off</string>
     <string name="home_ask_lights">Zet alle lampen uit.</string>
-    <string name="home_suggest_tv">Continue watching on TV</string>
+    <string name="home_suggest_tv">Next episode on TV</string>
     <string name="home_ask_tv">Speel de volgende aflevering van de serie die ik aan het kijken was op de tv.</string>
     <string name="home_suggest_server">How is the server?</string>
     <string name="home_ask_server">Hoe is het met de server? Zijn er updates of problemen?</string>
-    <string name="home_thinking">Thinking: %1$s</string>
+    <string name="home_thinking">Thinking</string>
+    <string name="home_model">Model</string>
+    <string name="home_cost_per_question">≈ %1$s ct per question</string>
+    <string name="home_cost_today">today ≈ $%1$s, all models</string>
     <string name="home_thinking_low">Low</string>
     <string name="home_thinking_medium">Medium</string>
     <string name="home_thinking_high">High</string>
@@ -1083,7 +1086,7 @@
     <string name="home_on">On</string>
     <string name="home_off">Off</string>
     <string name="home_wake_state">“%1$s” %2$s</string>
-    <string name="home_details">More</string>
-    <string name="home_details_attention">More (needs a look)</string>
+    <string name="home_details">Permissions and diagnostics</string>
+    <string name="home_details_attention">Permissions and diagnostics (needs a look)</string>
     <string name="home_side_button_help">Side button not working?</string>
 </resources>

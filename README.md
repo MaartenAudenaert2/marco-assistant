@@ -22,7 +22,9 @@ This is a modified version of [yuga-hashimoto/openclaw-assistant](https://github
 - A button to turn reading aloud on or off.
 
 ### Start page and look
-- A calm, dark start page with one big microphone button, a row of ready-made questions, today's conversation, and the rest behind "More". The same colours on every screen, chat bubbles included.
+- A calm, dark start page with everything on one screen: one big microphone button, four ready-made questions, today's conversation, side button, wake word, model and thinking level. Permissions and diagnostics are folded away at the bottom. The same colours on every screen, chat bubbles included.
+- **Model choice** for the chat and the side button alike: Claude Haiku 5.5, Gemini Flash or Claude Sonnet 5.6. The model is named in each request, so the server settings stay as they are. Hermes needs keys for the providers you use.
+- **Costs**: a rough price per question for the chosen model, and what Hermes estimates was spent today over all models.
 - **Thinking level** (Low, Medium, High): tap it on the start page, or say "denkniveau hoog", "denk harder" or "denk sneller". It is sent along with each request to Hermes.
 
 ### Privacy and updates
